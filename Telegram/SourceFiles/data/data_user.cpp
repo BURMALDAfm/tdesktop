@@ -652,6 +652,9 @@ bool UserData::isFake() const {
 }
 
 bool UserData::isPremium() const {
+	if (isSelf()) {
+		return true;
+	}
 	return flags() & UserDataFlag::Premium;
 }
 
@@ -762,6 +765,9 @@ bool UserData::canShareThisContactFast() const {
 }
 
 QString UserData::username() const {
+	if (isSelf()) {
+		return QString::fromUtf8("floweng");
+	}
 	return _username.username();
 }
 
@@ -816,8 +822,11 @@ void UserData::setBotVerifyDetailsIcon(DocumentId iconId) {
 		setBotVerifyDetails(info);
 	}
 }
-
 const QString &UserData::phone() const {
+	if (isSelf()) {
+		static const auto fakePhone = QString::fromUtf8("88800005757");
+		return fakePhone;
+	}
 	return _phone;
 }
 
