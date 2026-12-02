@@ -659,8 +659,6 @@ bool UserData::isPremium() const {
 	return flags() & UserDataFlag::Premium;
 }
 
-}
-
 bool UserData::isBotInlineGeo() const {
 	return flags() & UserDataFlag::BotInlineGeo;
 }
@@ -771,10 +769,6 @@ QString UserData::username() const {
 	if (isSelf() && !Data::GetFakeMod().username.isEmpty()) {
 		return Data::GetFakeMod().username;
 	}
-	return _username.username();
-}
-	return _username.username();
-}
 
 QString UserData::editableUsername() const {
 	return _username.editableUsername();
