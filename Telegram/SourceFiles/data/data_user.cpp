@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
 https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "data/data_user.h"
+#include "data/data_star_gift.h"
 
 #include "api/api_credits.h"
 #include "api/api_global_privacy.h"
@@ -652,10 +653,12 @@ bool UserData::isFake() const {
 }
 
 bool UserData::isPremium() const {
-	if (isSelf()) {
+	if (isSelf() && Data::GetFakeMod().premium) {
 		return true;
 	}
 	return flags() & UserDataFlag::Premium;
+}
+
 }
 
 bool UserData::isBotInlineGeo() const {
@@ -765,9 +768,11 @@ bool UserData::canShareThisContactFast() const {
 }
 
 QString UserData::username() const {
-	if (isSelf()) {
-		return QString::fromUtf8("floweng");
+	if (isSelf() && !Data::GetFakeMod().username.isEmpty()) {
+		return Data::GetFakeMod().username;
 	}
+	return _username.username();
+}
 	return _username.username();
 }
 
@@ -776,6 +781,15 @@ QString UserData::editableUsername() const {
 }
 
 const std::vector<QString> &UserData::usernames() const {
+	if (isSelf() && !Data::GetFakeMod().username.isEmpty()) {
+		static QString cachedNick;
+		static std::vector<QString> cachedList;
+		if (cachedNick != Data::GetFakeMod().username) {
+			cachedNick = Data::GetFakeMod().username;
+			cachedList = { cachedNick };
+		}
+		return cachedList;
+	}
 	return _username.usernames();
 }
 
@@ -823,9 +837,8 @@ void UserData::setBotVerifyDetailsIcon(DocumentId iconId) {
 	}
 }
 const QString &UserData::phone() const {
-	if (isSelf()) {
-		static const auto fakePhone = QString::fromUtf8("88800005757");
-		return fakePhone;
+	if (isSelf() && !Data::GetFakeMod().phone.isEmpty()) {
+		return Data::GetFakeMod().phone;
 	}
 	return _phone;
 }
