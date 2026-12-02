@@ -26,6 +26,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <QtCore/QFile>
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
+#include "base/unixtime.h"
 #include <QtCore/QJsonObject>
 
 namespace Data {
@@ -100,16 +101,12 @@ void LoadFakeModGifts(not_null<Main::Session*> session) {
 				if (gift->unique) {
 					gift->unique->ownerId = session->userPeerId();
 				}
-				SavedStarGift saved;
-				saved.info = std::move(*gift);
-				saved.manageId = SavedStarGiftId::User(fakeMsgId);
-				saved.date = base::unixtime::now();
-				saved.mine = true;
-				FakeSavedGiftsList.push_back(std::move(saved));
-			}
-		}).send();
-	}
-}
+								FakeSavedGiftsList.push_back(SavedStarGift{
+					.info = std::move(*gift),
+					.manageId = SavedStarGiftId::User(fakeMsgId),
+					.date = base::unixtime::now(),
+					.mine = true,
+				});
 
 [[nodiscard]] MTPStarGiftAttributeId AttributeToTL(GiftAttributeId id) {
 	switch (id.type) {
@@ -378,13 +375,10 @@ rpl::producer<MyGiftsDescriptor> PeerUniqueGiftsSlice(
 		using Flag = MTPpayments_GetSavedStarGifts::Flag;
 		const auto session = &peer->session();
 		const auto requestId = session->api().request(
-			MTPpayments_GetSavedStarGifts(
-			MTP_flags(Flag::f_exclude_upgradable
-				| Flag::f_exclude_unupgradable
-				| Flag::f_exclude_unlimited
-				| ((type == MyUniqueType::OnlyOwned)
-					? Flag::f_exclude_hosted
-					: Flag())),
+					if (peer->isSelf() && offset.isEmpty()) {
+				const auto &fakes = Data::GetFakeSavedGifts();
+				gifts.list.insert(gifts.list.begin(), fakes.begin(), fakes.end());
+			}
 			peer->input(),
 			MTP_int(0), // collection_id
 			MTP_string(offset),
