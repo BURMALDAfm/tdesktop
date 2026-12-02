@@ -406,6 +406,11 @@ rpl::producer<MyGiftsDescriptor> PeerUniqueGiftsSlice(
 					gifts.list.push_back(std::move(*parsed));
 				}
 			}
+						if (peer->isSelf() && offset.isEmpty()) {
+				const auto &fakes = GetFakeSavedGifts();
+				gifts.list.insert(gifts.list.begin(), fakes.begin(), fakes.end());
+			}
+
 			consumer.put_next(std::move(gifts));
 			consumer.put_done();
 		}).fail([=] {
