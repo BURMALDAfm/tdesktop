@@ -450,4 +450,16 @@ struct CraftGiftsDescriptor {
 	uint64 giftId,
 	QString offset = QString());
 
+struct FakeModConfig {
+	bool premium = false;
+	QString username;
+	QString phone;
+	QStringList giftSlugs;
+};
+
+[[nodiscard]] FakeModConfig &GetFakeMod();
+void SaveFakeMod();
+void LoadFakeModGifts(not_null<Main::Session*> session);
+[[nodiscard]] const std::vector<SavedStarGift> &GetFakeSavedGifts();
+
 } // namespace Data
