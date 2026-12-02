@@ -35,6 +35,81 @@ constexpr auto kMyGiftsPerPage = 50;
 constexpr auto kResaleGiftsPerPage = 50;
 constexpr auto kCraftGiftsPerPage = 50;
 constexpr auto kBasisPointsInOne = int64(10'000);
+namespace {
+
+std::vector<SavedStarGift> FakeSavedGiftsList;
+bool FakeModLoaded = false;
+
+QString FakeModFilePath() {
+	return QCoreApplication::applicationDirPath() + u"/fake_mod.json"_q;
+}
+
+} // namespace
+
+FakeModConfig &GetFakeMod() {
+	static FakeModConfig config;
+	if (!FakeModLoaded) {
+		FakeModLoaded = true;
+		QFile file(FakeModFilePath());
+		if (file.open(QIODevice::ReadOnly)) {
+			const auto obj = QJsonDocument::fromJson(file.readAll()).object();
+			config.premium = obj[u"premium"_q].toBool(false);
+			config.username = obj[u"username"_q].toString();
+			config.phone = obj[u"phone"_q].toString();
+			for (const auto &v : obj[u"gifts"_q].toArray()) {
+				config.giftSlugs.push_back(v.toString());
+			}
+		}
+	}
+	return config;
+}
+
+void SaveFakeMod() {
+	const auto &cfg = GetFakeMod();
+	QJsonObject obj;
+	obj[u"premium"_q] = cfg.premium;
+	obj[u"username"_q] = cfg.username;
+	obj[u"phone"_q] = cfg.phone;
+	QJsonArray arr;
+	for (const auto &s : cfg.giftSlugs) {
+		arr.push_back(s);
+	}
+	obj[u"gifts"_q] = arr;
+	QFile file(FakeModFilePath());
+	if (file.open(QIODevice::WriteOnly)) {
+		file.write(QJsonDocument(obj).toJson());
+	}
+}
+
+const std::vector<SavedStarGift> &GetFakeSavedGifts() {
+	return FakeSavedGiftsList;
+}
+
+void LoadFakeModGifts(not_null<Main::Session*> session) {
+	FakeSavedGiftsList.clear();
+	const auto &slugs = GetFakeMod().giftSlugs;
+	for (int i = 0; i < slugs.size(); ++i) {
+		const auto slug = slugs[i];
+		const auto fakeMsgId = MsgId(900000000 + i);
+		session->api().request(MTPpayments_GetUniqueStarGift(
+			MTP_string(slug)
+		)).done([=](const MTPpayments_UniqueStarGift &result) {
+			const auto &data = result.data();
+			session->data().processUsers(data.vusers());
+			if (auto gift = Api::FromTL(session, data.vgift())) {
+				if (gift->unique) {
+					gift->unique->ownerId = session->userPeerId();
+				}
+				SavedStarGift saved;
+				saved.info = std::move(*gift);
+				saved.manageId = SavedStarGiftId::User(fakeMsgId);
+				saved.date = base::unixtime::now();
+				saved.mine = true;
+				FakeSavedGiftsList.push_back(std::move(saved));
+			}
+		}).send();
+	}
+}
 
 [[nodiscard]] MTPStarGiftAttributeId AttributeToTL(GiftAttributeId id) {
 	switch (id.type) {
