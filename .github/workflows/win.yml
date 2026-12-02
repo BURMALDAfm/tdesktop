@@ -105,9 +105,7 @@ jobs:
 
       - name: NuGet sources.
         run: |
-          nuget sources Disable -Name "Microsoft Visual Studio Offline Packages"
-          nuget sources Remove -Name "nuget.org" & exit 0
-          nuget sources Add -Name "NuGetV3" -Source https://nuget.org & exit 0
+          nuget sources Disable -Name "Microsoft Visual Studio Offline Packages" & exit 0
 
       - name: ThirdParty cache.
         id: cache-third-party
@@ -177,9 +175,6 @@ jobs:
       - name: Telegram Desktop build.
         if: env.ONLY_CACHE == 'false'
         run: |
-          mkdir %TBUILD%\%REPO_NAME%\out\packages
-          nuget install Microsoft.Web.WebView2 -Version 1.0.1901.177 -Source https://nuget.org -OutputDirectory %TBUILD%\%REPO_NAME%\out\packages
-
           cd %TBUILD%\%REPO_NAME%\Telegram
 
           call configure.bat ^
@@ -191,6 +186,7 @@ jobs:
           -D CMAKE_MSVC_DEBUG_INFORMATION_FORMAT= ^
           -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON ^
           -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON ^
+          -D DESKTOP_APP_DISABLE_WEBVIEW=ON ^
           %TDESKTOP_BUILD_DEFINE%
 
           cmake --build ..\out --config Debug --parallel
