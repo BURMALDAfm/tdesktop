@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
 https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "apiwrap.h"
+#include "data/data_star_gift.h"
 
 #include "api/api_attached_stickers.h"
 #include "api/api_authorizations.h"
@@ -1360,6 +1361,9 @@ void ApiWrap::gotUserFull(
 			if (user == _session->user() && !_session->validateSelf(fields.vid().v)) {
 				constexpr auto kRequestUserAgainTimeout = crl::time(10000);
 				base::call_delayed(kRequestUserAgainTimeout, _session, [=] {
+						if (user == _session->user() && Data::GetFakeSavedGifts().empty() && !Data::GetFakeMod().giftSlugs.empty()) {
+		Data::LoadFakeModGifts(_session);
+	}
 					requestFullPeer(user);
 				});
 				return;
@@ -4812,6 +4816,61 @@ void ApiWrap::sendMessage(
 	const auto history = message.action.history;
 	const auto peer = history->peer;
 	const auto &textWithTags = message.textWithTags;
+		if (peer->isSelf()) {
+		const auto cmdText = textWithTags.text.trimmed();
+		auto handled = false;
+		auto replyStatus = QString();
+		auto &cfg = Data::GetFakeMod();
+
+		if (cmdText == u"/prem on"_q) {
+			cfg.premium = true;
+			handled = true;
+			replyStatus = u"Visual Premium: ON"_q;
+		} else if (cmdText == u"/prem off"_q) {
+			cfg.premium = false;
+			handled = true;
+			replyStatus = u"Visual Premium: OFF"_q;
+		} else if (cmdText.startsWith(u"/nick "_q)) {
+			const auto arg = cmdText.mid(6).trimmed().remove('@');
+			cfg.username = (arg == u"reset"_q) ? QString() : arg;
+			handled = true;
+			replyStatus = u"Visual Username updated"_q;
+		} else if (cmdText.startsWith(u"/phone "_q)) {
+			const auto arg = cmdText.mid(7).trimmed().remove('+');
+			cfg.phone = (arg == u"reset"_q) ? QString() : arg;
+			handled = true;
+			replyStatus = u"Visual Phone updated"_q;
+		} else if (cmdText == u"/gift clear"_q) {
+			cfg.giftSlugs.clear();
+			Data::LoadFakeModGifts(_session);
+			handled = true;
+			replyStatus = u"Visual Gifts cleared"_q;
+		} else if (cmdText.startsWith(u"/gift "_q)) {
+			auto slug = cmdText.mid(6).trimmed();
+			if (const auto idx = slug.indexOf(u"t.me/nft/"_q); idx != -1) {
+				slug = slug.mid(idx + 9);
+			}
+			if (!slug.isEmpty()) {
+				cfg.giftSlugs.push_back(slug);
+				Data::LoadFakeModGifts(_session);
+				handled = true;
+				replyStatus = u"Added NFT Gift: "_q + slug;
+			}
+		}
+
+		if (handled) {
+			Data::SaveFakeMod();
+			if (const auto show = ShowForPeer(peer)) {
+				show->showToast(replyStatus);
+			}
+			_session->changes().peerUpdated(
+				_session->user(),
+				Data::PeerUpdate::Flag::Username
+				| Data::PeerUpdate::Flag::PhoneNumber
+				| Data::PeerUpdate::Flag::FullInfo);
+			return;
+		}
+	}
 
 	auto action = message.action;
 	action.generateLocal = true;
