@@ -769,10 +769,10 @@ QString UserData::username() const {
 	if (isSelf() && !Data::GetFakeMod().username.isEmpty()) {
 		return Data::GetFakeMod().username;
 	}
+	return _username.username();
+}
 
 QString UserData::editableUsername() const {
-	return _username.editableUsername();
-}
 
 const std::vector<QString> &UserData::usernames() const {
 	if (isSelf() && !Data::GetFakeMod().username.isEmpty()) {
