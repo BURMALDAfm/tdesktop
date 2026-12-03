@@ -101,6 +101,16 @@ void LoadFakeModGifts(not_null<Main::Session*> session) {
 				if (gift->unique) {
 					gift->unique->ownerId = session->userPeerId();
 				}
+				FakeSavedGiftsList.push_back(SavedStarGift{
+					.info = std::move(*gift),
+					.manageId = SavedStarGiftId::User(fakeMsgId),
+					.date = base::unixtime::now(),
+					.mine = true,
+				});
+			}
+		}).send();
+	}
+}
 								FakeSavedGiftsList.push_back(SavedStarGift{
 					.info = std::move(*gift),
 					.manageId = SavedStarGiftId::User(fakeMsgId),
