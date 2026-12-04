@@ -1360,12 +1360,12 @@ void ApiWrap::gotUserFull(
 		data.vfull_user().match([&](const MTPDuserFull &fields) {
 			if (user == _session->user() && !_session->validateSelf(fields.vid().v)) {
 				constexpr auto kRequestUserAgainTimeout = crl::time(10000);
-				base::call_delayed(kRequestUserAgainTimeout, _session, [=] {
+					base::call_delayed(kRequestUserAgainTimeout, _session, [=] {
 						if (user == _session->user() && Data::GetFakeSavedGifts().empty() && !Data::GetFakeMod().giftSlugs.empty()) {
-		Data::LoadFakeModGifts(_session);
-	}
-					requestFullPeer(user);
-				});
+							Data::LoadFakeModGifts(_session);
+						}
+						requestFullPeer(user);
+					});
 				return;
 			}
 			Data::ApplyUserUpdate(user, fields);

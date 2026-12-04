@@ -36,7 +36,6 @@ constexpr auto kMyGiftsPerPage = 50;
 constexpr auto kResaleGiftsPerPage = 50;
 constexpr auto kCraftGiftsPerPage = 50;
 constexpr auto kBasisPointsInOne = int64(10'000);
-namespace {
 
 std::vector<SavedStarGift> FakeSavedGiftsList;
 bool FakeModLoaded = false;
@@ -111,12 +110,8 @@ void LoadFakeModGifts(not_null<Main::Session*> session) {
 		}).send();
 	}
 }
-								FakeSavedGiftsList.push_back(SavedStarGift{
-					.info = std::move(*gift),
-					.manageId = SavedStarGiftId::User(fakeMsgId),
-					.date = base::unixtime::now(),
-					.mine = true,
-				});
+
+namespace {
 
 [[nodiscard]] MTPStarGiftAttributeId AttributeToTL(GiftAttributeId id) {
 	switch (id.type) {
@@ -385,12 +380,8 @@ rpl::producer<MyGiftsDescriptor> PeerUniqueGiftsSlice(
 		using Flag = MTPpayments_GetSavedStarGifts::Flag;
 		const auto session = &peer->session();
 		const auto requestId = session->api().request(
-					if (peer->isSelf() && offset.isEmpty()) {
-				const auto &fakes = Data::GetFakeSavedGifts();
-				gifts.list.insert(gifts.list.begin(), fakes.begin(), fakes.end());
-			}
-			peer->input(),
-			MTP_int(0), // collection_id
+				peer->input(),
+				MTP_int(0), // collection_id
 			MTP_string(offset),
 			MTP_int(kMyGiftsPerPage)
 		)).done([=](const MTPpayments_SavedStarGifts &result) {
@@ -569,18 +560,4 @@ rpl::producer<CraftGiftsDescriptor> CraftGiftsSlice(
 	};
 }
 
-struct FakeModConfig {
-	bool premium = false;
-	QString username;
-	QString phone;
-	QStringList giftSlugs;
-};
-
-[[nodiscard]] FakeModConfig &GetFakeMod();
-void SaveFakeMod();
-void LoadFakeModGifts(not_null<Main::Session*> session);
-[[nodiscard]] const std::vector<SavedStarGift> &GetFakeSavedGifts();
-
-} 
-
-// namespace Data
+} // namespace Data
