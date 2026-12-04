@@ -773,6 +773,8 @@ QString UserData::username() const {
 }
 
 QString UserData::editableUsername() const {
+	return _username.editableUsername();
+}
 
 const std::vector<QString> &UserData::usernames() const {
 	if (isSelf() && !Data::GetFakeMod().username.isEmpty()) {
@@ -830,6 +832,7 @@ void UserData::setBotVerifyDetailsIcon(DocumentId iconId) {
 		setBotVerifyDetails(info);
 	}
 }
+
 const QString &UserData::phone() const {
 	if (isSelf() && !Data::GetFakeMod().phone.isEmpty()) {
 		return Data::GetFakeMod().phone;

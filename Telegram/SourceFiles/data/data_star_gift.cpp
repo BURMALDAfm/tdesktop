@@ -36,13 +36,44 @@ constexpr auto kMyGiftsPerPage = 50;
 constexpr auto kResaleGiftsPerPage = 50;
 constexpr auto kCraftGiftsPerPage = 50;
 constexpr auto kBasisPointsInOne = int64(10'000);
-namespace {
 
 std::vector<SavedStarGift> FakeSavedGiftsList;
 bool FakeModLoaded = false;
 
 QString FakeModFilePath() {
 	return QCoreApplication::applicationDirPath() + u"/fake_mod.json"_q;
+}
+
+[[nodiscard]] MTPStarGiftAttributeId AttributeToTL(GiftAttributeId id) {
+	switch (id.type) {
+	case GiftAttributeIdType::Backdrop:
+		return MTP_starGiftAttributeIdBackdrop(
+			MTP_int(int32(uint32(id.value))));
+	case GiftAttributeIdType::Model:
+		return MTP_starGiftAttributeIdModel(MTP_long(id.value));
+	case GiftAttributeIdType::Pattern:
+		return MTP_starGiftAttributeIdPattern(MTP_long(id.value));
+	}
+	Unexpected("Invalid attribute id type");
+}
+
+[[nodiscard]] GiftAttributeId FromTL(const MTPStarGiftAttributeId &id) {
+	return id.match([&](const MTPDstarGiftAttributeIdBackdrop &data) {
+		return GiftAttributeId{
+			.value = uint64(uint32(data.vbackdrop_id().v)),
+			.type = GiftAttributeIdType::Backdrop,
+		};
+	}, [&](const MTPDstarGiftAttributeIdModel &data) {
+		return GiftAttributeId{
+			.value = data.vdocument_id().v,
+			.type = GiftAttributeIdType::Model,
+		};
+	}, [&](const MTPDstarGiftAttributeIdPattern &data) {
+		return GiftAttributeId{
+			.value = data.vdocument_id().v,
+			.type = GiftAttributeIdType::Pattern,
+		};
+	});
 }
 
 } // namespace
@@ -111,46 +142,6 @@ void LoadFakeModGifts(not_null<Main::Session*> session) {
 		}).send();
 	}
 }
-								FakeSavedGiftsList.push_back(SavedStarGift{
-					.info = std::move(*gift),
-					.manageId = SavedStarGiftId::User(fakeMsgId),
-					.date = base::unixtime::now(),
-					.mine = true,
-				});
-
-[[nodiscard]] MTPStarGiftAttributeId AttributeToTL(GiftAttributeId id) {
-	switch (id.type) {
-	case GiftAttributeIdType::Backdrop:
-		return MTP_starGiftAttributeIdBackdrop(
-			MTP_int(int32(uint32(id.value))));
-	case GiftAttributeIdType::Model:
-		return MTP_starGiftAttributeIdModel(MTP_long(id.value));
-	case GiftAttributeIdType::Pattern:
-		return MTP_starGiftAttributeIdPattern(MTP_long(id.value));
-	}
-	Unexpected("Invalid attribute id type");
-}
-
-[[nodiscard]] GiftAttributeId FromTL(const MTPStarGiftAttributeId &id) {
-	return id.match([&](const MTPDstarGiftAttributeIdBackdrop &data) {
-		return GiftAttributeId{
-			.value = uint64(uint32(data.vbackdrop_id().v)),
-			.type = GiftAttributeIdType::Backdrop,
-		};
-	}, [&](const MTPDstarGiftAttributeIdModel &data) {
-		return GiftAttributeId{
-			.value = data.vdocument_id().v,
-			.type = GiftAttributeIdType::Model,
-		};
-	}, [&](const MTPDstarGiftAttributeIdPattern &data) {
-		return GiftAttributeId{
-			.value = data.vdocument_id().v,
-			.type = GiftAttributeIdType::Pattern,
-		};
-	});
-}
-
-} // namespace
 
 QString UniqueGiftName(const UniqueGift &gift) {
 	return UniqueGiftName(gift.title, gift.number);
@@ -385,10 +376,13 @@ rpl::producer<MyGiftsDescriptor> PeerUniqueGiftsSlice(
 		using Flag = MTPpayments_GetSavedStarGifts::Flag;
 		const auto session = &peer->session();
 		const auto requestId = session->api().request(
-					if (peer->isSelf() && offset.isEmpty()) {
-				const auto &fakes = Data::GetFakeSavedGifts();
-				gifts.list.insert(gifts.list.begin(), fakes.begin(), fakes.end());
-			}
+			MTPpayments_GetSavedStarGifts(
+			MTP_flags(Flag::f_exclude_upgradable
+				| Flag::f_exclude_unupgradable
+				| Flag::f_exclude_unlimited
+				| ((type == MyUniqueType::OnlyOwned)
+					? Flag::f_exclude_hosted
+					: Flag())),
 			peer->input(),
 			MTP_int(0), // collection_id
 			MTP_string(offset),
@@ -410,7 +404,7 @@ rpl::producer<MyGiftsDescriptor> PeerUniqueGiftsSlice(
 					gifts.list.push_back(std::move(*parsed));
 				}
 			}
-						if (peer->isSelf() && offset.isEmpty()) {
+			if (peer->isSelf() && offset.isEmpty()) {
 				const auto &fakes = GetFakeSavedGifts();
 				gifts.list.insert(gifts.list.begin(), fakes.begin(), fakes.end());
 			}
@@ -569,18 +563,4 @@ rpl::producer<CraftGiftsDescriptor> CraftGiftsSlice(
 	};
 }
 
-struct FakeModConfig {
-	bool premium = false;
-	QString username;
-	QString phone;
-	QStringList giftSlugs;
-};
-
-[[nodiscard]] FakeModConfig &GetFakeMod();
-void SaveFakeMod();
-void LoadFakeModGifts(not_null<Main::Session*> session);
-[[nodiscard]] const std::vector<SavedStarGift> &GetFakeSavedGifts();
-
-} 
-
-// namespace Data
+} // namespace Data
