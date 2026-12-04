@@ -384,7 +384,7 @@ rpl::producer<MyGiftsDescriptor> PeerUniqueGiftsSlice(
 				MTP_int(0), // collection_id
 			MTP_string(offset),
 			MTP_int(kMyGiftsPerPage)
-		)).done([=](const MTPpayments_SavedStarGifts &result) {
+		).done([=](const MTPpayments_SavedStarGifts &result) {
 			auto gifts = MyGiftsDescriptor();
 			const auto &data = result.data();
 			if (const auto next = data.vnext_offset()) {
