@@ -173,6 +173,20 @@ jobs:
         shell: bash
         run: find $LibrariesPath '(' '(' ! '(' -name '*.lib' -o -name '*.a' -o -name '*.exe' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -path '*/nv-codec-headers/*' -o -path '*/src/wallet_engine/*' ')' -type f ')' -o -empty ')' -delete
 
+      - name: Save ThirdParty cache.
+        if: steps.cache-third-party.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ env.TBUILD }}\ThirdParty
+          key: ${{ runner.OS }}-${{ runner.arch }}-third-party-${{ env.CACHE_KEY }}
+
+      - name: Save libraries cache.
+        if: steps.cache-libs.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ env.LibrariesPath }}
+          key: ${{ runner.OS }}-${{ matrix.arch }}-libs-${{ env.CACHE_KEY }}
+
       - name: Telegram Desktop build.
         if: env.ONLY_CACHE == 'false'
         run: |
@@ -187,9 +201,33 @@ jobs:
           -D CMAKE_MSVC_DEBUG_INFORMATION_FORMAT= ^
           -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON ^
           -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON ^
-          %TDESKTOP_BUILD_DEFINE%
+          %TDESKTOP_BUILD_DEFINE% > %GITHUB_WORKSPACE%\configure.log 2>&1
+          set CONFIGURE_RESULT=%ERRORLEVEL%
+          type %GITHUB_WORKSPACE%\configure.log
+          if not "%CONFIGURE_RESULT%"=="0" exit /b %CONFIGURE_RESULT%
 
-          cmake --build ..\out --config Debug --parallel
+          cmake --build ..\out --config Debug --parallel > %GITHUB_WORKSPACE%\build.log 2>&1
+          set BUILD_RESULT=%ERRORLEVEL%
+          type %GITHUB_WORKSPACE%\build.log
+          exit /b %BUILD_RESULT%
+
+      - name: Report build errors.
+        if: failure()
+        shell: bash
+        run: |
+          report() {
+            local title="$1" file="$2" pattern="$3"
+            [ -f "$file" ] || return 0
+            local lines
+            lines="$(grep -E "$pattern" "$file" | sed -E 's/^[[:space:]]+//' | sort -u | head -40)"
+            [ -n "$lines" ] || return 0
+            lines="${lines//'%'/'%25'}"
+            lines="${lines//$'\r'/}"
+            lines="${lines//$'\n'/'%0A'}"
+            echo "::error title=${title}::${lines}"
+          }
+          report "Configure errors" configure.log 'CMake Error|error:|Error:'
+          report "Build errors" build.log 'error C[0-9]+|error LNK[0-9]+|fatal error|CMake Error|: error'
 
       - name: Move artifact.
         if: env.UPLOAD_ARTIFACT == 'true'
